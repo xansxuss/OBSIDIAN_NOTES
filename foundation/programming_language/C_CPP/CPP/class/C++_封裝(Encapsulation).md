@@ -7,7 +7,7 @@ created: 2026-08-28
 description: 說明 C++ 封裝的核心概念、資料隱藏與公開介面設計，並以 BankAccount 類別為例示範。
 categorization: programming_language/C_CPP/CPP/class
 tags:
-  - cpp
+  - CPP
   - oop
   - encapsulation
   - class-design

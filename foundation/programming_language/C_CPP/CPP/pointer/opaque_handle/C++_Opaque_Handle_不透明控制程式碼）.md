@@ -7,7 +7,7 @@ created: 2026-09-21
 description: 用不完整型別指標或整數 ID 隱藏物件內部結構，達成封裝、ABI 穩定與降低編譯相依的介面設計手法。
 categorization: foundation/programming_language/C_CPP/CPP/pointer
 tags:
-  - C++
+  - CPP
   - opaque-handle
   - 封裝
   - ABI穩定

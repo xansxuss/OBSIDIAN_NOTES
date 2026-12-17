@@ -1,12 +1,12 @@
 ---
-title: "自製NVIDIA硬體解編碼器"
-source: "https://claude.ai/chat/e5821638-76cc-45ce-a5f9-f36266a05478"
+title: 自製NVIDIA硬體解編碼器
+source: https://claude.ai/chat/e5821638-76cc-45ce-a5f9-f36266a05478
 author:
 published: 2026-08-11
 created: 2026-08-12
-description: "Claude conversation with 7 messages"
+description: 依函式功能分類，逐行解析 Video Codec SDK 的 NvDecoder 如何用 CUVID 解析器與 NVDEC 硬體完成解碼、取幀與動態重設。
 tags:
-  - "clippings"
+  - clippings
 ---
 ### 先搞懂硬體架構
 
@@ -54,9 +54,9 @@ NVENC(編碼)跟NVDEC(解碼)是GPU晶片上 **獨立的ASIC區塊**,不佔用CU
 ---
 
 
-![[Pasted image 20260812111121.png]]
+![[Pasted_image_20260812111121.png]]
 再看 Jetson(Tegra SoC)的版本:因為GPU跟CPU共用同一塊實體記憶體(unified memory),沒有PCIe這一段,應用程式改用**V4L2 memory-to-memory**這套Linux標準介面,透過ioctl把buffer排進kernel驅動的佇列,一樣是同一顆NVDEC/NVENC ASIC硬體在跑,但輸出直接寫進SoC共享DRAM,用DMA-BUF做zero-copy,不用像dGPU那樣把資料搬過PCIe來回。
 
-![[Pasted image 20260812111138.png]]
+![[Pasted_image_20260812111138.png]]
 
 兩張圖對照著看,關鍵差異就在中間那段搬資料的方式:dGPU要走PCIe這條實體匯流排,有額外的傳輸延遲,所以NVIDIA的SDK特別重視CUDA/EGL interop這類zero-copy技巧來避免無謂的來回搬運;Jetson因為是SoC統一記憶體架構,V4L2 M2M本身就是為了這種unified memory設計的介面,DMA-BUF直接讓CPU跟硬體區塊共用同一塊實體位址,天生就沒有PCIe那段開銷。

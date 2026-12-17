@@ -8,8 +8,8 @@
 
 ## architecture
 
-[[Kubernetes & CRI (Container Runtime Interface)]]
-[[Kubernetes & CRI (Container Runtime Interface)II]]
+[[Kubernetes_&_CRI_(Container_Runtime_Interface)]]
+[[Kubernetes_&_CRI_(Container_Runtime_Interface)II]]
 
 `Kubernetes` 作為一個開放原始碼的專案，其所有原始碼都可以在 [Github](https://github.com/kubernetes/kubernetes) 看到，同時也可以在看來自世界各地的使用者與開發者如何合作一起開發這個巨大的專案。
 

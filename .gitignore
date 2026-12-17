@@ -1,3 +1,8 @@
 .claude/
 .claudian/
 hacking_books/hacking_books.zip
+*_index
+folder
+Book
+gen_index*
+

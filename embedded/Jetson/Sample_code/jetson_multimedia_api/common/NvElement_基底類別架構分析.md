@@ -9,7 +9,7 @@ categorization: edge_AI/jetson_multimedia_api
 tags:
   - jetson
   - v4l2
-  - cpp
+  - CPP
   - inheritance
   - video-decode
 ---

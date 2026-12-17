@@ -1,95 +1,162 @@
 ---
-title: "KLT Feature Tracker"
-source: "https://gemini.google.com/app/4d42a94559704988"
-author:
-published:
+title: KLT Feature Tracker
+source: https://www.ri.cmu.edu/pub_files/pub3/tomasi_carlo_1991_1/tomasi_carlo_1991_1.pdf
+author: Kanade, Lucas, Tomasi, Shi
+published: 1991-01-01
 created: 2026-07-03
-description: "Gemini conversation with 2 messages"
+description: KLT 特徵追蹤器：Lucas-Kanade 光流法 + Shi-Tomasi 角點偵測，金字塔實作處理大位移，適合嵌入式稀疏追蹤
+categorization: computer_vision/KLT_tracker
 tags:
-  - "clippings"
+  - KLT-tracker
+  - optical-flow
+  - Lucas-Kanade
+  - Shi-Tomasi
+  - feature-tracking
+  - image-pyramid
+  - computer-vision
+  - CPP
+  - opencv
+  - SIMD
 ---
-**Kanade–Lucas–Tomasi (KLT) Feature Tracker** 是電腦視覺（Computer Vision）領域中非常經典且奠定基礎的稀疏特徵追蹤（Sparse Feature Tracking）演算法。它結合了 **Lucas-Kanade (LK) 光流法** 與 **Shi-Tomasi 角點偵測** 的核心思想。
 
-對於撰寫 C/C++ 或 Python 的底層影像處理工程師來說，理解 KLT 的數學本質與實作架構至關重要。以下為您梳理 KLT 的核心原理與運作機制。
+## 演算法定位
 
-## 1\. 核心三大假設
+**Kanade–Lucas–Tomasi (KLT) Feature Tracker** 是電腦視覺經典的**稀疏特徵追蹤（Sparse Feature Tracking）**演算法，結合：
 
-KLT 特徵追蹤的數學推導建立在以下三個前提之上：
+- **Shi-Tomasi 角點偵測**：選出「好追蹤」的特徵點
+- **Lucas-Kanade 光流法**：追蹤特徵點在連續幀之間的位移
 
-- **亮度恆定（Brightness Constancy）：** 同一個空間點在連續兩幀影像中的像素灰階值（Intensity）保持不變。
-	Grokipedia
-- **時間連續 / 微小移動（Temporal Persistence）：** 幀與幀之間的時間間隔極短，特徵點的位移非常微小。這允許我們使用泰勒展開式（Taylor expansion）進行線性逼近。
-	Grokipedia
-- **空間一致性（Spatial Coherence）：** 特徵點周圍的小視窗（Window，例如 $7 \times 7$ 或 $11 \times 11$ ）內的所有像素，都具有相同的運動向量。
-	Grokipedia
+與 [[ByteTrack]] / [[Deep_Sort]] 的 bbox-level 追蹤不同，KLT 追蹤的是像素級**關鍵點**（角點、紋理豐富區域）。
 
-## 2\. 特徵點選擇：什麼是「好追蹤的特徵」？
+---
 
-在 1994 年的論文中，Shi 和 Tomasi 提出了解決光流法中孔徑問題（Aperture Problem）的特徵選擇機制。
+## 三大核心假設
 
-針對影像 $I$ 中的任意像素點，計算其局部視窗 $W$ 內的光流結構張量（Structure Tensor）或稱黑塞矩陣（Hessian Matrix） $G$ ：
+KLT 的數學推導建立在三個前提上：
 
-$$
-G = \sum_{W} \begin{bmatrix} I_x^2 & I_x I_y \\ I_x I_y & I_y^2 \end{bmatrix}
-$$
+| 假設 | 說明 |
+|---|---|
+| **亮度恆定（Brightness Constancy）** | 同一空間點在連續兩幀中灰階值不變 |
+| **時間連續（Temporal Persistence）** | 幀間時間極短，位移微小，可用泰勒展開線性逼近 |
+| **空間一致性（Spatial Coherence）** | 特徵點周圍小視窗（如 7×7）內所有像素有相同運動向量 |
 
-其中 $I_x, I_y$ 分別是像素在 $x$ 與 $y$ 方向的影像梯度（偏微分）。
+---
 
-- 對矩陣 $G$ 進行特徵值分解，得到兩個特徵值 $\lambda_1, \lambda_2$ （假設 $\lambda_1 \ge \lambda_2$ ）。
-- **Shi-Tomasi 準則：** 當 $\min(\lambda_1, \lambda_2) > \theta$ （ $\theta$ 為設定的閾值）時，該點才被定義為「適合追蹤的特徵點」（通常是角點）。這確保了矩陣 $G$ 是可逆的（Invertible），不會出現退化（如平坦區域或邊緣空轉問題）。
-	Grokipedia
+## 特徵點選擇：Shi-Tomasi 準則
 
-## 3\. 追蹤演算法：Lucas-Kanade 迭代最佳化
+對影像 I 中的像素點，計算局部視窗 W 內的**光流結構張量（Structure Tensor）**：
 
-給定前後兩幀影像 $I$ 與 $J$ ，目標是為每個特徵點尋找一個位移向量 $\mathbf{d} = [d_x, d_y]^T$ ，使得視窗內的平方誤差和（SSD）最小化：
+$$G = \sum_{W} \begin{bmatrix} I_x^2 & I_x I_y \\ I_x I_y & I_y^2 \end{bmatrix}$$
 
-$$
-\epsilon(\mathbf{d}) = \sum_{W} \left[ J(\mathbf{x} + \mathbf{d}) - I(\mathbf{x}) \right]^2
-$$
+其中 $I_x, I_y$ 是影像梯度（偏微分）。
 
-利用一階泰勒展開式將 $J(\mathbf{x} + \mathbf{d})$ 線性逼近為 $J(\mathbf{x}) + \nabla J \cdot \mathbf{d}$ ，並定義兩幀的時域差為 $I_t(\mathbf{x}) = J(\mathbf{x}) - I(\mathbf{x})$ ，經過偏微分為零的最小平方法（Least Squares）推導後，可得到經典的正規方程（Normal Equation）：
+**Shi-Tomasi 選點準則：**
 
-$$
-G \mathbf{d} = \mathbf{b}
-$$
+$$\min(\lambda_1, \lambda_2) > \theta$$
 
-其中 $\mathbf{b} = - \sum_{W} I_t \begin{bmatrix} I_x \\ I_y \end{bmatrix}$ 。
+- $\lambda_1, \lambda_2$：矩陣 G 的兩個特徵值
+- $\theta$：設定閾值
+- 確保矩陣可逆，避免平坦區域或單一邊緣的孔徑問題（Aperture Problem）
 
-由於這是一個線性逼近，當真實位移稍大時需要透過 **Newton-Raphson 迭代法** 不斷更新 $\mathbf{d}$ ，直到 $\Delta \mathbf{d}$ 小於閾值或達到最大迭代次數。
+---
 
-## 4\. 金字塔實作（Pyramidal KLT）
+## 追蹤：Lucas-Kanade 迭代最佳化
 
-標準的 KLT 只能處理像素級別的微小位移（通常小於 1~2 像素）。為了讓演算法具備應對大範圍運動的魯棒性（Robustness），實務上必定會引入影像金字塔（Image Pyramid）：
+給定前後兩幀 I 與 J，為每個特徵點求位移向量 **d** = [dx, dy]ᵀ，最小化 SSD：
 
-1. 建構高斯金字塔
+$$\epsilon(\mathbf{d}) = \sum_{W} \left[ J(\mathbf{x} + \mathbf{d}) - I(\mathbf{x}) \right]^2$$
 
-Coarse-to-Fine
+利用一階泰勒展開線性逼近後，得到**正規方程（Normal Equation）**：
 
-將原始影像進行高斯平滑並降採樣，建立多層解像度的金字塔（通常為 3-4 層）。
+$$G \mathbf{d} = \mathbf{b}$$
 
-2. 頂層粗估（Top Level）
+其中：
+$$\mathbf{b} = - \sum_{W} I_t \begin{bmatrix} I_x \\ I_y \end{bmatrix}, \quad I_t = J(\mathbf{x}) - I(\mathbf{x})$$
 
-大尺度捕捉
+由於 G 只是 2×2 矩陣，可直接用克萊姆法則（Cramer's Rule）求逆。
 
-在影像解像度最低的頂層，原本較大的物理位移會被按比例縮小，此時運行 LK 迭代，捕捉到粗略的運動趨勢。
+當真實位移較大，需 Newton-Raphson 迭代法多次更新 **d** 直到收斂。
 
-3. 逐層傳遞與細化
+---
 
-向下投影
+## 金字塔實作（Pyramidal KLT）
 
-將上一層計算出的位移量放大兩倍，作為下一層（解像度較高）迭代的初始猜測值（Initial Guess）。
+標準 LK 只能處理 1~2 像素的微小位移，引入影像金字塔處理大範圍運動：
 
-4. 底層精確解（Layer 0）
+```
+建構高斯金字塔（3-4 層）
+        │
+        ▼
+頂層（最低解析度）→ 粗估大位移
+        │
+        ▼ 位移 ×2 作為下一層初始值
+中間層 → 細化
+        │
+        ▼
+底層（原始解析度）→ 亞像素精度最終結果
+```
 
-亞像素級微調
+Coarse-to-Fine 策略讓大位移（整圖縮小後看起來小）在頂層被捕捉，底層只需微調。
 
-最終回到原始影像層（Level 0）進行最後的迭代最佳化，獲得具備次像素（Subpixel）精度的特徵點座標。
+---
 
-## 5\. C/C++ 與 Python 實作建議
+## C/C++ 與 Python 實作
 
-- **Python / OpenCV 生態：** 通常直接調用 `cv2.goodFeaturesToTrack()` （內部實作即為 Shi-Tomasi 算子）挑選特徵，隨後送入 `cv2.calcOpticalFlowPyrLK()` 進行金字塔光流追蹤。
-- **C/C++ 自行封裝（不使用標準函式庫與 OpenCV）：** 身為 AI 工程師，若需要極致效能或嵌入式佈署，您需要自行實作以下核心元件：
-	1. **影像梯度運算元：** 建議使用 Scharr 或 Sobel 算子計算 $I_x, I_y$ 。
-		2. **記憶體對齊（Memory Alignment）：** 計算矩陣 $G$ 與 $\mathbf{b}$ 時，利用 SIMD（如 SSE/AVX 或 ARM Neon）進行多像素並行累加。
-		3. **雙線性插值（Bilinear Interpolation）：** 在迭代過程中， $\mathbf{x} + \mathbf{d}$ 經常落於非整數像素座標，必須實作快速的雙線性插值以讀取亞像素的灰階值與梯度。
-		4. **2x2 矩陣反元素：** 由於 $G$ 僅為 $2 \times 2$ ，直接利用克萊姆法則（Cramer's Rule）計算逆矩陣，避免繁複的矩陣庫依賴。
+### Python / OpenCV（快速上手）
+
+```python
+import cv2
+import numpy as np
+
+# 選取特徵點（Shi-Tomasi）
+corners = cv2.goodFeaturesToTrack(
+    prev_gray, maxCorners=200, qualityLevel=0.01, minDistance=10)
+
+# 光流追蹤（金字塔 LK）
+next_pts, status, err = cv2.calcOpticalFlowPyrLK(
+    prev_gray, curr_gray, corners, None,
+    winSize=(21, 21), maxLevel=3,
+    criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01))
+
+# 只保留成功追蹤的點
+good_new = next_pts[status == 1]
+good_old = corners[status == 1]
+```
+
+### C/C++ 自行實作（嵌入式 / 無 OpenCV）
+
+需要自行實作的核心元件：
+
+| 元件 | 建議方法 |
+|---|---|
+| 影像梯度 | Scharr 或 Sobel 算子計算 Ix, Iy |
+| 並行累加 | SIMD（SSE/AVX 或 ARM NEON）加速 G 與 b 的計算 |
+| 亞像素採樣 | 雙線性插值（參見 [[warpAffine]]） |
+| 2×2 矩陣求逆 | Cramer's Rule（克萊姆法則），避免矩陣庫依賴 |
+
+```cpp
+// 2×2 矩陣逆（Cramer's Rule）
+// G = [[g00, g01], [g10, g11]]
+float det = g00 * g11 - g01 * g10;
+float inv_det = 1.0f / det;
+// G^-1 = (1/det) * [[g11, -g01], [-g10, g00]]
+float dx = inv_det * ( g11 * bx - g01 * by);
+float dy = inv_det * (-g10 * bx + g00 * by);
+```
+
+---
+
+## 適用場景
+
+| 場景 | 是否適用 |
+|---|---|
+| 相機姿態估計（Visual Odometry） | ✅ 高效稀疏點追蹤 |
+| 嵌入式低功耗追蹤 | ✅ 無需深度學習，純 CV |
+| 特徵匹配初始化（SLAM） | ✅ 配合 ORB/BRIEF |
+| 多目標追蹤（MOT） | ❌ 通常用 [[ByteTrack]] 等 bbox 方法 |
+| 大遮擋或視角變化 | ❌ 光流假設被破壞 |
+
+## 相關筆記
+
+- [[warpAffine]] — 雙線性插值的底層實作
+- [[Kalman_Filter]] — 可搭配 KLT 做運動預測平滑

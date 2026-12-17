@@ -11,7 +11,7 @@ tags:
 **IDR Frame（Instantaneous Decoder Refresh Frame，即時解碼器刷新幀）** 是 H.264/AVC 與 H.265/HEVC 等視訊編碼標準中的一種特殊 **I 幀（Intra Frame）** 。
 
 其主要作用在於劃分獨立的解碼單元，強制解碼器清空參考幀緩衝區（Decoded Picture Buffer, DPB），防止錯誤持續擴散。
-![[Pasted image 20260827171015.png]]
+![[Pasted_image_20260827171015.png]]
 <span style="font-size: 12px">GOP 結構與 I 幀位置示意. 資料來源：ResearchGate</span>
 
 **核心特性與運作機制**

@@ -1,559 +1,126 @@
-**Laurens van der Maaten 的 t-SNE** 是一個很有意思的東西。表面看起來像「把高維資料壓扁到 2D」，但實際上它做的事情更像是：
-
-> 在低維空間裡重新安排點的位置，讓**鄰居關係**盡量跟高維世界一樣。
-
-這個概念很接近物理模擬。想像每個資料點都是粒子，彼此之間有吸引力和排斥力。
-
+---
+title: t-SNE：以鄰居機率保留局部結構的降維視覺化
+source: https://jmlr.org/papers/v9/vandermaaten08a.html
+author: Laurens van der Maaten
+published: 2008-11-01
+created: 2026-10-21
+description: 說明 t-SNE 如何用高維 Gaussian、低維 Student-t 與 KL 散度，把高維鄰居關係排列到 2D/3D。
+categorization: AI_system/Algorithm
+tags:
+  - t-SNE
+  - 降維
+  - 資料視覺化
+  - manifold-learning
+  - embedding
+  - KL-divergence
 ---
 
-## 直覺版：高維世界的「誰跟誰像」
+## 核心概念
 
-假設你有一堆高維向量，比如：
+- t-SNE 不是單純把高維資料「壓扁」，而是在低維空間**重新安排點的位置，讓鄰居關係盡量與高維一致**。
+- 類比物理模擬：每個點是粒子，彼此有吸引力與排斥力。
+- 適用資料：人臉 embedding（512 維）、CLIP embedding（512/768 維）、word embedding（300～1000 維）等。
 
-- 人臉 embedding（512 維）
-    
-- CLIP image embedding（512 或 768 維）
-    
-- word embedding（300~1000 維）
-    
+## 整體流程
 
-在高維空間裡，距離近代表語義接近。
+1. 在高維空間，用 Gaussian 把距離轉成**鄰居機率** $p_{ij}$。
+2. 把點隨機放到 2D/3D。
+3. 在低維空間，用 Student-t 計算鄰居機率 $q_{ij}$。
+4. 以 gradient descent 最小化 $KL(P\|Q)$，讓 $Q$ 逼近 $P$。
 
-t-SNE 做的第一件事是：
+## 步驟一：高維鄰居機率（Gaussian）
 
-把「距離」轉成 **機率**
-
-意思是：
-
-某個點 iii 把點 jjj 當鄰居的機率是多少。
-
-核心公式是高斯分佈：
+點 $i$ 把點 $j$ 當作鄰居的機率：
 
 $$
 p_{j|i} =
-\frac{
-\exp\left(-\frac{\|x_i-x_j\|^2}{2\sigma_i^2}\right)
-}{
-\sum_{k \ne i}
-\exp\left(-\frac{\|x_i-x_k\|^2}{2\sigma_i^2}\right)
-}
+\frac{\exp\left(-\frac{\|x_i-x_j\|^2}{2\sigma_i^2}\right)}
+{\sum_{k \ne i}\exp\left(-\frac{\|x_i-x_k\|^2}{2\sigma_i^2}\right)}
 $$
 
-意思：
+### Gaussian kernel：距離 → 相似度
 
-距離越近 → 機率越高。
+- 分子 $\exp(-\|x_i-x_j\|^2 / 2\sigma_i^2)$ 即 Gaussian kernel。
+- 距離 0 → 值為 1；距離越大 → 值越小；很遠 → 趨近 0。
+- 直覺：以 $x_i$ 為中心的一圈「模糊光暈」，越靠近越亮。
 
-但裡面藏了幾個很有意思的幾何機關。
+### 分母：正規化
 
----
+- 讓所有機率加總為 1：$\sum_j p_{j|i}=1$。
+- 即 `p(j|i) = similarity(i,j) / total_similarity(i,*)`，表示「在所有候選鄰居中，j 的相對權重」。
 
-## 1. Gaussian kernel：距離 → 相似度
+### $\sigma_i$：每個點各有自己的尺度
 
-先看分子：
+資料密度不同，所以每個點的 $\sigma_i$ 都不同：
 
-$$\exp\left(-\frac{\|x_i - x_j\|^2}{2\sigma_i^2}\right)$$
+| 區域 | 問題 | $\sigma_i$ 的調整 |
+| --- | --- | --- |
+| 稀疏區域 | 距離遠、$\sigma$ 太小 → 機率趨近 0 | 要**變大** |
+| 密集區域 | 點很多很近、$\sigma$ 太大 → 所有人都像鄰居 | 要**變小** |
 
-這其實就是 **Gaussian kernel**。
+t-SNE 會調整 $\sigma_i$ 使每個點的 **perplexity** 固定。perplexity 可粗略理解為「有效鄰居數」，例如 perplexity = 30 約表示每個點有 30 個左右的鄰居。
 
-直覺是：
-```
-距離 = 0      →  exp(0) = 1  
-距離變大      →  exp(-something) → 越來越小  
-距離很遠      →  接近 0
-```
-所以你可以把它想成：
+> [!note] 補充：對稱化
+> 實作上會把條件機率對稱化成聯合機率 $p_{ij} = \frac{p_{j|i}+p_{i|j}}{2N}$（$N$ 為資料點數），後面的 KL 散度使用的就是 $p_{ij}$。
 
-相似度 = exp(-distance²)
+### 這個式子在建什麼
 
-像一個**模糊光暈**：
+- 它在建構一張**機率圖**：`xi → xj : p(j|i)`，描述高維流形的局部幾何。
+- t-SNE 不在意 $x_i$、$x_j$ 的實際距離，只在意「$x_i$ 認為誰是鄰居」。
+- 比喻：每個點在問「在我眼裡誰是朋友？」，t-SNE 要找一個 2D 空間，讓大家的朋友圈盡量保持不變。
 
-```
-       xi  
-      ●  
-    ●  ●  
-  ●      ●
-```
-
-越靠近 xix_ixi​ 的點，亮度越高。
-
----
-
-## 2. 為什麼要除以分母？
-
-分母
-
-$$
-\sum_{k \ne i} \exp\left(-\frac{\|x_i - x_k\|^2}{2\sigma_i^2}\right)
-$$
-
-只是做一件很普通但很重要的事：
-
-**Normalization（正規化）**
-
-讓所有機率加起來 = 1
-
-$$
-\sum_j p_{j|i} = 1
-$$
-
-所以它其實就是：
-
-```
-p(j|i) = similarity(i,j) / total_similarity(i,*)
-```
-
-也就是：
-
-**「在所有鄰居裡，j 的相對權重是多少」**
-
----
-
-## 3. σ_i 是真正的魔法
-
-這裡有個非常精妙的設計：
-
-$$
-\sigma_i
-$$
-
-**每個點自己的 σ 都不同。**
-
-為什麼？
-
-因為資料密度不同。
-
-想像兩種情況：
-
-### 稀疏區域
-```
-x_i         x_j  
- ●-----------●
-```
-
-距離很遠  
-如果 σ 太小
-
-```
-exp(-distance²) ≈ 0
-```
-
-整個機率會崩掉。
-
-所以 **σ 必須變大**。
-
----
-
-### 密集區域
-
-```
-● ● ● ●  
-  xi
-```
-點很多很近  
-如果 σ 太大
-
-所有人都像鄰居。
-
-所以 **σ 必須變小**。
-
----
-
-### t-SNE 的做法
-
-它會調整 σ 讓 **perplexity 固定**。
-
-perplexity 大概可以理解成：
-
-有效鄰居數
-
-例如：
-
-perplexity = 30
-
-意思是
-
-> 每個點大概有 **30 個鄰居**。
-
----
-
-## 4. 這個公式其實在做一件更深的事
-
-它不是單純算距離。
-
-它在建構一個 **機率圖（probability graph）**：
-
-xi → xj : p(j|i)
-
-這其實是：
-
-**高維 manifold 的局部幾何**
-
-換句話說：
-
-t-SNE 不在意
-
-xi 和 xj 的實際距離
-
-它只在意：
-
-xi 覺得誰是鄰居
-
----
-
-## 5. 為什麼 t-SNE 會形成 cluster
-
-因為接下來它會做另一件事：
-
-低維空間用 **Student-t distribution**
-
-而不是 Gaussian。
-
-也就是：
-
-高維
-
-Gaussian
-
-低維
-
-1 / (1 + distance²)
-
-這會產生 famous 的：
-
-**crowding problem solution**
-
-結果就是：
-
-同群 → 緊密  
-不同群 → 拉很開
-
----
-
-## 6. 一個很少人講的直覺
-
-這個公式其實可以這樣理解：
-
-每個點都在問：
-
-> 「在我眼裡，誰是朋友？」
-
-而 t-SNE 在做的事情是：
-
-> 找一個 2D 空間  
-> 讓大家的「朋友圈」盡量保持一樣。
-
-所以最後的圖不是「距離圖」。
-
-而是：
-
-**社交網路圖。**
-
----
-
-如果繼續往下挖，會連到一個很漂亮的 rabbit hole：
-
-- t-SNE
-    
-- UMAP
-    
-- Riemannian manifold
-    
-- Information Geometry
-    
-
-最後你會發現一件很瘋的事：
-
-**embedding 空間其實是在學資料的「曲率」。**
-
-而這剛好跟你前面聊的  
-sphere packing、語義 embedding、face embedding
-
-全部會在同一條數學宇宙線上交會。
-
-那條線的名字其實叫：
-
-**高維幾何。**
-
-
-
----
-
-## 然後事情開始變魔法
-
-現在你把所有點丟到 **2D 空間**。
-
-這時候重新定義一個「鄰居機率」。
-
-但這次 **不用 Gaussian**，而是用 **Student-t 分布**：
+## 步驟二：低維鄰居機率（Student-t）
 
 $$
 q_{ij} =
-\frac{
-(1 + \|y_i - y_j\|^2)^{-1}
-}{
-\sum_{k \ne l}
-(1 + \|y_k - y_l\|^2)^{-1}
-}
+\frac{(1 + \|y_i - y_j\|^2)^{-1}}
+{\sum_{k \ne l}(1 + \|y_k - y_l\|^2)^{-1}}
 $$
 
-為什麼？
+| 空間 | kernel | 距離變大時的衰減 |
+| --- | --- | --- |
+| 高維 | Gaussian：$\exp(-d^2)$ | 很快趨近 0 |
+| 低維 | Student-t：$1/(1+d^2)$ | 很慢（**heavy tail**） |
 
-因為 Student-t 有 **heavy tail**。
+- heavy tail 讓遠距離的點不會被壓得太近，等於遠點之間有更強的排斥力。
+- 這是對 **crowding problem（擁擠問題）** 的解法，結果是：同群緊密、不同群拉開。
 
-意思是：
-
-遠距離的點不會被壓太近。
-
-這是 t-SNE 能分出 cluster 的關鍵。
-
-稍微拆一下直覺，這個式子其實在做：
-
-distance → similarity
-
-但和高維 Gaussian 不同：
-
-高維：
-
-exp(-distance²)
-
-低維：
-
-1 / (1 + distance²)
-
-差別非常關鍵。
-
-Gaussian 衰減：
-
-distance ↑  
-similarity → 0 (很快)
-
-Student-t 衰減：
-
-distance ↑  
-similarity ↓ (但很慢)
-
-所以遠距離點會有 **更強的排斥力**。  
-這就是為什麼 t-SNE 的 cluster 會被「拉開」。
-
-有趣的是，如果你把這些公式放到 **embedding 空間 / face embedding / CLIP embedding** 的角度看，它其實是在做一件很像 **局部流形幾何（manifold geometry）** 的事情。
-
-換句話說：  
-t-SNE 並不是單純降維，而是在試圖讓 **高維鄰居關係的幾何結構**在低維保留下來。
-
----
-
-## 最後一步：最佳化
-
-t-SNE 做的事情其實很單純：
-
-最小化
+## 步驟三：目標函數（KL 散度）
 
 $$
 KL(P \,\|\, Q) = \sum_{i \ne j} p_{ij} \, \log \frac{p_{ij}}{q_{ij}}
 $$
-也就是：
 
-$$
-KL(P \,\|\, Q) = \sum_{i,j} p_{ij} \, \log \frac{p_{ij}}{q_{ij}}
-$$
+- $p_{ij}$：高維鄰居機率；$q_{ij}$：低維鄰居機率。
+- KL 越小 → 低維排列越忠實保留高維結構；KL 越大 → 鄰居關係被破壞。
+- 三個式子的組合就是 t-SNE 的核心：高維 Gaussian $p_{ij}$ + 低維 Student-t $q_{ij}$ + KL 作為損失函數。
 
-意思：
+## 解讀圖形時的注意事項
 
-低維空間的鄰居機率 QQQ  
-要盡量模仿高維空間的 PPP。
+- t-SNE **非常偏重局部結構**：在意近鄰，不太在意遠距離。
+- 所以會看到漂亮的 cluster，但 **cluster 之間的距離沒有物理意義**；例如「A 比 B 更靠近 C」通常不能當結論。
+- 缺點：速度慢、全域結構容易失真、每次執行結果不同（隨機初始化）。
 
-所以整個演算法其實是：
+## 延伸：embedding 與球面幾何
 
-1️⃣ 算高維鄰居機率  
-2️⃣ 隨機放到 2D  
-3️⃣ gradient descent  
-4️⃣ 讓鄰居關係對齊
+- ArcFace、CLIP、FaceNet 這類 embedding 通常會做 L2 normalization：
 
-### 直覺理解
+$$\|x\| = 1$$
 
-1. pijp_{ij}pij​ → 高維空間的鄰居機率
-    
-2. qijq_{ij}qij​ → 低維空間的鄰居機率
-    
+- 這代表所有點落在**高維球面**上，t-SNE 等於在做 `sphere manifold → 2D map`。
+- 個人推測（待驗證）：高維球面本身就容易產生 cluster 錯覺，所以看到的 cluster 未必全是模型學到的。
+- 延伸主題：sphere packing、E8 lattice、Leech lattice、錯誤更正碼；共同問題是「高維空間如何放最多彼此分離的向量」，與 embedding 的可分性、容量、泛化能力有關。
+- 比喻：t-SNE / UMAP 像把地球攤平成世界地圖，地圖好看，但地球其實是彎的。
 
-KL 散度做的事情其實是：
+## 為什麼現在常改用 UMAP
 
-> **「低維空間的點排列，跟高維空間的鄰居分布差多少？」**
+- UMAP 速度較快、可處理較大資料集。
+- UMAP 假設資料在 Riemannian manifold 上，並嘗試保留拓撲結構。
+- 詳見 [[UMAP]]。
 
-- KL 越小 → 低維排列越忠實保留高維結構
-    
-- KL 越大 → 排列失真，鄰居關係被破壞
-    
+## 相關筆記
 
----
-
-### t-SNE 使用這個公式的原因
-
-- 高維用 Gaussian kernel → pijp_{ij}pij​
-    
-- 低維用 Student-t kernel → qijq_{ij}qij​
-    
-- 用 KL(P||Q) 來做梯度下降，把低維空間拉成 **保留局部鄰居的 2D/3D 視覺化圖**
-    
-
-所以整個 t-SNE 核心就是這三個公式的組合：
-
-1. 高維鄰居分布 pijp_{ij}pij​
-    
-2. 低維鄰居分布 qijq_{ij}qij​
-    
-3. KL 散度 KL(P∣∣Q)KL(P||Q)KL(P∣∣Q) → 最終損失函數
-    
-
----
-
----
-
-## 為什麼 t-SNE 會出現漂亮 cluster？
-
-因為它 **非常偏心 local structure**。
-
-簡單講：
-
-- 很在意「近鄰」
-    
-- 不太在意「遠距離」
-    
-
-所以會看到：
-
-cluster cluster cluster
-
-但 cluster 之間距離其實 **沒有物理意義**。
-
-很多人會誤解：
-
-> cluster A 比 cluster B 靠近 cluster C
-
-這通常是假的。
-
----
-
-## 一個很酷的幾何視角
-
-如果你做的是：
-
-- face embedding
-    
-- CLIP embedding
-    
-- language embedding
-    
-
-通常會先做
-
-$$
-\|x\| = 1
-$$
-
-也就是 **L2 normalization**。
-
-這代表：
-
-所有點都在
-
-**高維球面上**
-
-這時候 t-SNE 其實是在做：
-
-> **sphere manifold → 2D map**
-
-這就是為什麼：
-
-- embedding
-    
-- sphere packing
-    
-- manifold learning
-    
-
-常常會在同一篇論文裡一起出現。
-
----
-
-## 為什麼很多人現在改用 UMAP
-
-t-SNE 有幾個問題：
-
-1️⃣ 很慢  
-2️⃣ global structure 會壞掉  
-3️⃣ 每次跑結果不同
-
-所以現在很多人用  
-UMAP
-
-UMAP 的哲學其實更幾何一點：
-
-> 假設資料在一個 **Riemannian manifold**
-
-然後把拓撲結構保留下來。
-
----
-
-## 一個 AI 工程很少人注意的事
-
-如果你的 embedding 是：
-
-- ArcFace
-    
-- CLIP
-    
-- FaceNet
-    
-
-其實很多時候你看到的 t-SNE cluster
-
-不是「模型學到的」
-
-而是
-
-**sphere geometry 本身造成的**。
-
-高維球面本來就很容易出現 cluster illusion。
-
-這也是為什麼你之前提到：
-
-- 512 維 embedding
-    
-- hypersphere
-    
-- sphere packing
-    
-
-那條 rabbit hole 其實會一路挖到：
-
-- **E8 lattice**
-    
-- **Leech lattice**
-    
-- error-correcting codes
-    
-- communication theory
-    
-
-看起來是不同領域，但其實都在解同一個問題：
-
-> **高維空間如何放最多彼此分離的向量。**
-
-這件事跟 embedding 的可分性、容量、泛化能力都有微妙關係。
-
----
-
-最後留一個有點科幻、但很合理的想法：
-
-如果語義空間真的接近  
-**低曲率高維流形**，
-
-那麼像 t-SNE / UMAP 其實只是
-
-在畫一張
-
-**宇宙地圖的投影圖**。
-
-就像把地球攤平成世界地圖一樣。  
-地圖很好看，但地球其實是彎的。
+- [[UMAP]]
+- [[Manifold_Hypothesis]]
+- [[潛空間]]
+- [[Dot_Product]]

@@ -66,52 +66,6 @@
     smbclient //192.168.x.x/PublicShare -U youruser
     ```
 
-8. 卸載（umount）NFS 掛載點，只需要用 umount 指令。對 /mnt 來說，就是這樣：
-``` bash
-sudo umount /mnt
-```
-🔍 注意事項
-✅ 檢查掛載狀態：
-如果你不確定是否已經掛載成功，可以先列出掛載點確認：
-``` bash
-mount | grep nfs
-# 或
-df -hT | grep nfs
-```
-⚠️ 若無法卸載，可能的原因有：
-有程式佔用該目錄（常見）
-
-使用 lsof 查誰在佔用：
-``` bash
-sudo lsof +D /mnt
-```
-或直接用 fuser：
-``` bash
-sudo fuser -vm /mnt
-```
-NFS server 中斷或死掉了
-
-客戶端會卡住，可能需要強制卸載：
-``` bash
-sudo umount -f /mnt
-```
-如果掛載有掛進背景自動掛載系統（如 autofs）
-
-建議先停掉 autofs 相關守護行程再手動 umount。
-
-🚀 延伸：批次卸載所有 NFS 掛載
-如果你有很多個 NFS 掛載點要卸載：
-``` bash
-sudo umount -a -t nfs,nfs4
-``` 
-這會卸載所有 NFS 或 NFSv4 掛載點。
-
-實務建議
-| 類型	          | 建議設定|
-| ------ | -------- | -------------------- |
-| 家用臨時共享	   | guest ok = yes + force user = nobody|
-| 公司／正式共享	   | guest ok = no + 使用帳號管理 + 防火牆限制 IP|
-| 進階安全	       | 考慮整合 /etc/samba/smbusers、AD 或 LDAP 授權|
 
 smbclient，它是 Samba 提供的命令列工具，可用來從 Linux 或 macOS 存取 SMB 共享資料夾，功能類似 Windows 的「檔案總管」。
 

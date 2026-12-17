@@ -10,7 +10,7 @@ tags:
   - jetson
   - jetson-multimedia-api
   - profiling
-  - cpp
+  - CPP
   - pthread
   - multithreading
 ---

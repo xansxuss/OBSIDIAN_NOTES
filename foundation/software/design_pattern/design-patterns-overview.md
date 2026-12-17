@@ -10,7 +10,7 @@ tags:
   - design-pattern
   - creational-pattern
   - behavioral-pattern
-  - cpp
+  - CPP
   - overview
 ---
 

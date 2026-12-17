@@ -1,0 +1,89 @@
+---
+title: cuDNN Latest Developer Guide 05 - Odds and Ends
+source: https://docs.nvidia.com/cudnn/developer/misc
+author: NVIDIA Corporation
+published: 
+created: 2026-11-12
+description: cuDNN 最新版官方文件「Odds and Ends」（Developer Guide）。
+categorization: processor_architecture/GPU/nvidia/cuDNN/latest/DeveloperGuide
+tags:
+  - cuDNN
+  - nvidia
+  - GPU
+  - Developer
+  - latest
+---
+
+# 5. Odds and Ends
+
+> 官方頁面：<https://docs.nvidia.com/cudnn/developer/misc>（最新版新站，無章號、無 PDF；編號依官方導覽順序，擷取日 2026-11-12）。內文保留官方英文與程式碼；內容過長時分成多個檔案。
+
+- 對照舊版：[[cuDNN940-DG-Ch02-CoreConcepts]]、[[cuDNN897-DG-Ch02-CoreConcepts]]。
+
+This section includes a random set of topics and concepts.
+
+## Thread Safety
+
+The cuDNN library is thread-safe. Its functions can be called from multiple host threads, so long as the threads do not share the same cuDNN handle simultaneously.
+
+When creating a per-thread cuDNN handle, it is recommended that a single synchronous call of [cudnnCreate()](https://docs.nvidia.com/deeplearning/cudnn/backend/latest/api/cudnn-graph-library.html#cudnnCreate) be made first before each thread creates its own handle asynchronously.
+
+Per [cudnnCreate()](https://docs.nvidia.com/deeplearning/cudnn/backend/latest/api/cudnn-graph-library.html#cudnnCreate), for multi-threaded applications that use the same device from different threads, the recommended programming model is to create one (or a few, as is convenient) cuDNN handles per thread and use that cuDNN handle for the entire life of the thread.
+
+## cuDNN Backend Requirements
+
+For the compatible versions of the cuDNN backend, refer to [Supported Products](/cudnn/latest/reference/support-matrix).
+
+## SM Carveout
+
+Starting in cuDNN 8.9.5, SM carveout is supported on NVIDIA Hopper GPUs, allowing expert users to reserve SMs for concurrent execution on a separate CUDA stream. Users can set a target SM count to cuDNN heuristics, and get a list of engine configs that will use that number of SMs during execution. For advanced use cases without cuDNN heuristics, users can also create the engine config from scratch with the SM carveout configured (the engines that support this feature are listed in the table below).
+
+The following code snippet is a sample for heuristics use cases.
+
+```text
+// Create heuristics descriptor
+cudnnBackendDescriptor_t engHeur;
+cudnnBackendCreateDescriptor(CUDNN_BACKEND_ENGINEHEUR_DESCRIPTOR, &engHeur);
+cudnnBackendSetAttribute(engHeur, CUDNN_ATTR_ENGINEHEUR_OPERATION_GRAPH, CUDNN_TYPE_BACKEND_DESCRIPTOR, 1, &opGraph);
+cudnnBackendSetAttribute(engHeur, CUDNN_ATTR_ENGINEHEUR_MODE, CUDNN_TYPE_HEUR_MODE, 1, &heurMode);
+// SM carveout
+int32_t targetSMCount = 66;
+cudnnBackendSetAttribute(engHeur, CUDNN_ATTR_ENGINEHEUR_SM_COUNT_TARGET, CUDNN_TYPE_INT32, 1, &targetSMCount);
+cudnnBackendFinalize(engHeur);
+// Create engine config descriptor
+cudnnBackendDescriptor_t engConfig;
+cudnnBackendCreateDescriptor(CUDNN_BACKEND_ENGINECFG_DESCRIPTOR, &engConfig);
+// Retrieve optimal engine config(s) from heuristics
+cudnnBackendGetAttribute(engHeur, CUDNN_ATTR_ENGINEHEUR_RESULTS, CUDNN_TYPE_BACKEND_DESCRIPTOR, 1, &returnedCount, engConfig);
+// "engConfig" should now be ready with target SM count as 66
+```
+
+This feature is currently supported by normal convolutions (`Fprop`, `Dgrad`, and `Wgrad`) as well as the convolution, bias, and activation fusions.
+
+| Convolution Forward | Convolution Backward Data | Convolution Backward Filter | `cudnnConvolutionBiasActivationForward` |    |    |    |    |    |    |    |   |   |    |    |    |    |    |    |    |    |    |    |    |   |    |    |    |    |    |    |   |    |    |    |    |    |    |
+| ------------------- | ------------------------- | --------------------------- | --------------------------------------- | -- | -- | -- | -- | -- | -- | -- | - | - | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | - | -- | -- | -- | -- | -- | -- | - | -- | -- | -- | -- | -- | -- |
+|                     | 6                         | 58                          | 61                                      | 62 | 64 | 65 | 66 | 67 | 68 | 69 |   | 7 | 63 | 66 | 67 | 68 | 69 | 70 | 71 | 72 | 73 | 75 | 76 |   | 17 | 62 | 64 | 65 | 66 | 68 |   | 14 | 39 | 40 | 41 | 42 | 43 |
+
+## Native CUDA Graph API
+
+For select engines, cuDNN now provides a way to directly build a CUDA graph (not to be confused with a cuDNN graph) from an execution plan and a set of variant pointers. This is a more flexible alternative to using CUDA graph capture, as it allows the updating of an existing CUDA graph with new variant pack pointers. Like other CUDA graphs, the generated graph can be executed arbitrarily many times from different streams, and can be embedded as a child node of a larger CUDA graph.
+
+Engines supporting these APIs have the behavior note `CUDNN_BEHAVIOR_NOTE_SUPPORTS_CUDA_GRAPH_NATIVE_API`.
+
+Both the C++ and Python APIs consist of two functions:
+
+* `populate_cuda_graph()`
+* `update_cuda_graph()`
+
+For an example usage of these functions in C++, refer to the [cudagraphs.cpp](https://github.com/NVIDIA/cudnn-frontend/blob/main/samples/cpp/misc/cudagraphs.cpp) sample.
+
+### Lifetime of the execution plan
+
+A CUDA graph recorded from a frontend graph, whether through `populate_cuda_graph()`/`update_cuda_graph()` or through CUDA stream capture around `execute()`, keeps launching that graph's execution plan for as long as the CUDA graph, any clone of it, or any `cudaGraphExec_t` instantiated from it exists. For execution plans whose engine compiles its kernels at runtime (behavior note `RUNTIME_COMPILATION`), the frontend therefore gives the CUDA graph a reference to the execution plan (a CUDA user object), so the plan and the kernel code it owns stay alive until the last such CUDA graph is destroyed, even if the application destroys the frontend graph first. Plans of precompiled engines need no such reference, since their kernels are part of the cuDNN library, and are recorded without one. Under the default `PER_GRAPH` mode no action is needed from the application; in particular it is safe to drop the frontend graph right after recording. Applications can turn these references off with `Graph::set_cuda_graph_retention(CudaGraphRetention_t::NONE)` (Python: `pygraph(cuda_graph_retention=cudnn.cuda_graph_retention.NONE)`), or process-wide with `CUDNN_CUDA_GRAPH_RETENTION=none`, which makes launching a CUDA graph slightly faster; with cuDNN 9.28 or newer this also applies to the references the cuDNN backend takes. Under `NONE` the application owns these lifetimes: until every CUDA graph recorded from the frontend graph, and every clone and graph exec of one, has finished its last launch and been destroyed, it keeps the graph's execution plans and host-copy data alive and unchanged. Keeping the graph object alive is not enough if it is rebuilt or deserialized again in the meantime, since that replaces them; retire the old CUDA graphs first. Note that cuDNN releases runtime-compiled kernel code together with the execution plan, so without this reference a replay after the frontend graph was destroyed could run stale code. The same holds for host data that the recorded graph copies to the device on every replay, such as the ALiBi slopes that the frontend computes on the host: under `PER_GRAPH` the CUDA graph holds a reference to it as well, and under `NONE` the application keeps it alive as described above.
+
+Once the last such CUDA graph is gone, the plan is released the next time the frontend destroys an execution plan or graph of its own. Releasing a plan waits for all work on the device, so it is kept out of `execute()`, which would otherwise block on unrelated streams. An application that records a graph and never destroys another frontend graph keeps that plan alive until process exit.
+
+The reference is a CUDA user object attached to the CUDA graph. CUDA graphs that carry user objects take a slightly slower launch path; on tiny graphs this has been measured at roughly 1-2 microseconds of additional replay latency per launch (H100, CUDA 13), which is negligible for graphs of realistic size but visible in micro-benchmarks that replay a single small kernel.
+
+---
+上一篇：[[cuDNNlatest-DG-04-ForwardCompatibility]]｜索引：[[cuDNN/latest/DeveloperGuide/_index|索引]]｜下一篇：[[cuDNNlatest-DG-06-Debugging]]

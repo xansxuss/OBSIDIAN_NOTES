@@ -24,7 +24,7 @@ Annex B 最顯著的特徵，就是在每個 **NALU (Network Abstraction Layer U
 
 下面的圖表清楚展示了資料從底層的原始資料位元組，一路包裝成 NALU，最後在 Annex B 格式中加上 Start Code 形成連續位元流的結構：
 
-![[Pasted image 20260709112656.png]]
+![[Pasted_image_20260709112656.png]]
 
 ## 防止衝突：防偽位元組 (Emulation Prevention Byte)
 

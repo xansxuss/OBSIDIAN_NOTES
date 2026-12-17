@@ -4,17 +4,21 @@
     "type": "split",
     "children": [
       {
-        "id": "a98582ffbb46863d",
+        "id": "b079f8e74f137c38",
         "type": "tabs",
         "children": [
           {
-            "id": "24f664c0dd18cf3a",
+            "id": "9b0bc5de3d0dfb53",
             "type": "leaf",
             "state": {
-              "type": "empty",
-              "state": {},
+              "type": "markdown",
+              "state": {
+                "file": "processor_architecture/CPU/PMU_硬體效能計數器.md",
+                "mode": "preview",
+                "source": false
+              },
               "icon": "lucide-file",
-              "title": "新分頁"
+              "title": "PMU_硬體效能計數器"
             }
           }
         ]
@@ -51,11 +55,11 @@
             "state": {
               "type": "search",
               "state": {
-                "query": "python",
+                "query": "",
                 "matchingCase": false,
                 "explainSearch": false,
                 "collapseAll": true,
-                "extraContext": false,
+                "extraContext": true,
                 "sortOrder": "alphabetical"
               },
               "icon": "lucide-search",
@@ -86,7 +90,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 288.5
+    "width": 393.5
   },
   "right": {
     "id": "165b647a9b9882cc",
@@ -165,8 +169,8 @@
             "state": {
               "type": "claudian-view",
               "state": {},
-              "icon": "bot",
-              "title": "Claudian"
+              "icon": "lucide-ghost",
+              "title": "claudian-view"
             }
           }
         ],
@@ -185,59 +189,57 @@
       "graph:查看關聯圖": false,
       "templates:插入模板": false,
       "command-palette:開啟命令面板": false,
-      "bases:建立新的 base": false,
-      "realclaudian:Open Claudian": false,
-      "code-files:Create Code File": false
+      "bases:建立新的 base": false
     }
   },
-  "active": "24f664c0dd18cf3a",
+  "active": "9b0bc5de3d0dfb53",
   "lastOpenFiles": [
-    "foundation/programming_language/python_note/Python_DSL.md",
-    "processor_architecture/GPU/nvidia/CUDA/CuTe_DSL/NVIDIA CuTe DSL 使用教學.md",
-    "AI_system/deployment/pytorch/Pytorch.md",
-    "processor_architecture/GPU/nvidia/CUDA/CuTe_DSL",
-    "foundation/programming_language/python_note/python_reference.md",
-    "foundation/programming_language/C_CPP/CPP/pybind11/pybind11_reference.md",
-    "foundation/OS/CDCI/CICD.md",
-    "AI_system/multimodal/generate_language_model/LLM_LoRA微調_程式專用模型與NIM部署.md",
-    "computer_vision/Kalman_Filter/Kalman_Filter_CV_CA.md",
-    "computer_vision/Kalman_Filter/kalman_cv_ca.py",
-    "foundation/hardware/memory/reference.md",
-    "foundation/python tool design.md",
-    "streaming_media/opencv/opencv build from source code.md",
-    "foundation/hardware/memory",
-    "streaming_media/FFmpeg/build_from_source_code.md",
-    "streaming_media/FFmpeg/ffmpeg_command.md",
-    "streaming_media/FFmpeg/ffmpeg_nvidia硬體解碼器系列.md",
-    "AI_system/deployment/ONNX/在ubuntu 20.04 上 安装 onnxruntime CUDA.md",
-    "AI_system/deployment/ONNX/ONNX inference.md",
-    "AI_system/deployment/ONNX/onnx runtime reference.md",
-    "streaming_media/FFmpeg/Guide/libavformat詳細教學_6_0.md",
-    "streaming_media/FFmpeg/avcodec_receive_frame().md",
-    "streaming_media/FFmpeg/Guide",
-    "streaming_media/FFmpeg/Guide/FFmpeg模組種類總覽.md",
-    "folder.txt",
-    "processor_architecture/GPU/nvidia/CUDA/Guide/CUDA-Programming-Guide-02-ProgrammingModel.md",
-    "processor_architecture/GPU/nvidia/CUDA/Guide/CUDA-Programming-Guide-01-Introduction.md",
-    "processor_architecture/GPU/nvidia/CUDA/Guide",
-    "foundation/build_system/cmake/cmake-install-rpath.md",
-    "foundation/programming_language/C_CPP/CPP/class/CPP_解耦手法比較.md",
-    "AI_system/optimization/pruning/Pruning Ultralytics YOLO Models with NVIDIA Model Optimizer.md",
-    "foundation/program/Algorithm/Practical_Byzantine_Fault_Tolerance.md",
-    "foundation/programming_language/C_CPP/CPP/pointer/opaque_handle",
-    "foundation/programming_language/C_CPP/opaque_handle",
-    "foundation/programming_language/C_CPP/CPP/head_file",
-    "foundation/software/design_pattern",
-    "AI_system/model_architecture/YOLO/media/YOLOX架構詳解_p1.png",
-    "streaming_media/opencv/media/YV12_2.png",
-    "streaming_media/opencv/media/YV12_1.png",
-    "streaming_media/opencv/media/NV12_2.png",
-    "streaming_media/opencv/media/NV12_1.png",
-    "foundation/programming_language/C_CPP/CPP/media/pointer_type.png",
-    "streaming_media/Video_Information/Metadata_Header_Info/Spatial_&_Geometry_Metadata/Pasted image 20260827163948.png",
-    "streaming_media/Video_Information/Metadata_Header_Info/Spatial_&_Geometry_Metadata/Pasted image 20260827165227.png",
-    "streaming_media/Video_Information/Frame_Level_Metadata/Frame_Info/Frame_Type/Intra_Frame/IDR_Frame/Pasted image 20260827171015.png",
+    "foundation/mathematics/運動補間.md",
+    "processor_architecture/CPU/PMU_硬體效能計數器.md",
+    "streaming_media/Video_Information/Metadata_Header_Info/Color_Metadata_Color_Space_Primaries_Transfer_Characteristics/BT.2100.md",
+    "LLM_Wiki/wiki/AI_system/ai-model-reference.md",
+    "LLM_Wiki/wiki/AI_system/pytorch-ssd-reference.md",
+    "LLM_Wiki/wiki/AI_system/libtorch.md",
+    "LLM_Wiki/wiki/AI_system/gpt4all.md",
+    "LLM_Wiki/wiki/AI_system/google-ai-courses.md",
+    "LLM_Wiki/wiki/AI_system/deep-learning-convolution.md",
+    "LLM_Wiki/wiki/AI_system/cnn-pretraining-framework.md",
+    "LLM_Wiki/wiki/AI_system/autonomous-driving-loam.md",
+    "LLM_Wiki/wiki/AI_system/ai-reference.md",
+    "LLM_Wiki/wiki/AI_system/ai-certification.md",
+    "AI_system/Algorithm/_index.md",
+    "LLM_Wiki/meta/index.md",
+    "foundation/systems/memory/memory_overview.md",
+    "computer_vision/img_process_algorithm/PSNR.md",
+    "foundation/systems/memory/memory_overview.md.tmp.597516.735e24cb386f",
+    "failed_idea/_index.md",
+    "experiments/_index.md",
+    "computer_vision/img_process_algorithm/SSIM.md",
+    "computer_vision/img_process_algorithm/MSE.md",
+    "processor_architecture/GPU/nvidia/deepstream/v7.1/guide/DS710-APIGuide.md",
+    "failed_idea/_index.md.tmp.597516.e60ba8f5c89d",
+    "experiments/_index.md.tmp.597516.8fc4201e9db7",
+    "foundation/systems/memory/memory_overview.md.tmp.597516.d372c519df7e",
+    "foundation/algorithm/Island_Genetic_Algorithm.md",
+    "foundation/algorithm/Hierarchical_Navigable_Small_World.md",
+    "foundation/algorithm/Genetic_Algorithm.md",
+    "foundation/algorithm/Grid_Search.md",
+    "LLM_Wiki/meta/index.md.tmp.597516.035ac985d332",
+    "__pycache__/vault_health_manifest.cpython-312.pyc",
+    "__pycache__",
+    "computer_vision/img_process_algorithm/SSIM.md.tmp.597516.17d54f479b4f",
+    "computer_vision/img_process_algorithm/PSNR.md.tmp.597516.b6a93e1028bd",
+    "computer_vision/img_process_algorithm/MSE.md.tmp.597516.2595e22123a8",
+    "streaming_media/codec/byte_stream/Pasted_image_20260709112656.png",
+    "streaming_media/Video_Information/Metadata_Header_Info/Spatial_&_Geometry_Metadata/Pasted_image_20260827165227.png",
+    "streaming_media/Video_Information/Metadata_Header_Info/Spatial_&_Geometry_Metadata/Pasted_image_20260827163948.png",
+    "streaming_media/Video_Information/Frame_Level_Metadata/Frame_Info/Frame_Type/Intra_Frame/IDR_Frame/Pasted_image_20260827171015.png",
+    "processor_architecture/GPU/nvidia/codec/Pasted_image_20260812111138.png",
+    "processor_architecture/GPU/nvidia/codec/Pasted_image_20260812111121.png",
+    "computer_vision/Pasted_image_20260821163114.png",
+    "computer_vision/ByteTrack/media/ByteTrack_資料流動圖.png",
     "computer_vision/Pasted image 20260821163114.png",
+    "AI_system/Algorithm/Loss_function/Pasted_image_20260716173947.jpg",
     "未命名.canvas",
     "未命名 2.canvas",
     "未命名 1.canvas"

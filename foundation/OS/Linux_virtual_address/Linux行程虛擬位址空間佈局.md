@@ -1,97 +1,100 @@
-Linux 行程虛擬位址空間佈局
-### 目錄
-1. 簡介
-2. 佈局
-3. 參考文獻
+---
+title: Linux 行程虛擬位址空間佈局
+source: 
+author: 
+published: 
+created: 2026-11-05
+description: 濃縮整理 Linux 行程虛擬位址空間的典型分段（text、data、bss、heap、mmap、stack、kernel）、權限、成長方向與 malloc／mmap 的互動。
+categorization: foundation/OS/Linux_virtual_address
+tags:
+  - 虛擬位址空間
+  - 記憶體佈局
+  - Linux
+  - mmap
+  - malloc
+  - ELF
+---
 
-1. 簡介
-虛擬位址空間（Virtual Address Space）是作業系統為每個行程（process）所建立的位址抽象，讓每個行程看起來像擁有獨立且連續的主記憶體空間。這個抽象使得記憶體保護、分頁與地址轉換成為可能。
-單一行程所能使用的虛擬位址範圍主要由硬體平台決定，具體來說是由 CPU 的位元寬度決定。例如：
-32 位元 CPU：位址範圍為 
-0到2^{32}-1，也就是 0x00000000 到 0xFFFFFFFF，合計大約 4 GB 的虛擬位址空間。
+# Linux 行程虛擬位址空間佈局
 
-64 位元 CPU：理論上位址範圍為 
-0到2^{64}−1（0x0000000000000000 到 0xFFFFFFFFFFFFFFFF），數量級非常大（約 18,446,744,073,709,551,615 個位址）。實務上作業系統不會也無需把全部位址都開放出來。
-但注意：就算硬體給你 4 GB（32-bit）的位址空間，使用者行程通常也不會拿到整個空間──作業系統核心（kernel）與系統保留區會佔用一部分，因此使用者程式實際可用的位址範圍是經過分割與保護的。若行程存取未被允許的位址，就會發生例外（如 Linux 的 Segmentation fault、Windows 的「應用程式發生例外並關閉」等情況）。
+> 相關：[[page_fault]]、[[page_fault_原理詳解]]、[[CSAPP]]、[[C_memory]]、[[memory_pool]]、[[GDB教學]]。
 
-2. 佈局
-C/C++ 編譯連結後的可執行檔由多個 section（節）構成，例如 .text、.data、.bss、.rodata 等。當作業系統載入程式時，會依權限與屬性把多個 section 合併成映射段（segment）再對應到虛擬位址空間，以減少頁碎片與節省記憶體。
+## 1. 虛擬位址空間
+- OS 為每個行程建立的位址抽象，讓行程以為自己擁有獨立、連續的記憶體；這是記憶體保護、分頁與位址轉換的基礎。
+- 大小由 CPU 位元寬度決定，但**使用者行程拿不到全部**：核心與保留區會佔用一部分。
 
-1. 段（segment）與節（section）要分清楚：section 是連結時（linking）的概念，segment 則是載入時（loading）的概念；系統是以 segment 作為單位來做記憶體映射。
-    一般在 Linux 下，使用者行程的虛擬位址空間常可分為以下區段（依典型排列）：
-    - 程式碼段（Text Segment）
-        儲存可執行的機器碼（例如函式實作、不可變字串常數等）。通常是唯讀且可執行（r-x），以防止被任意改寫。
-    - 初始化資料段（Data Segment）
-        儲存已初始化的全域變數與 static 變數（例如 int g = 3;）。大小在編譯／連結時決定，屬於靜態分配。
-    - 未初始化資料段（BSS Segment）
-        儲存未初始化或預設為 0 的全域變數與 static 變數。連結時會知道大小，但記憶體內容由核心在載入時清 0。
-    - 堆（Heap）
-        用來放動態分配記憶體（malloc / new）。堆的位址方向通常往上成長（向高位址增加）。在某些情況下，若分配非常大的區塊，glibc 會改用 mmap 建立匿名映射而不是在堆上擴展。
-    - 映射段（Memory Mapping segment）
-        包含動態連結庫（shared libraries）、記憶體映射檔（mmap 映射的檔案）、以及匿名映射（例如大區塊的 heap 分配或共用記憶體）。映射段是動態的，可由程式與系統隨時建立與解除。
-    - 堆疊（Stack）
-        儲存函式的區域變數、參數、返回位址與呼叫者環境等。堆疊位址通常向下成長（向低位址增加使用量），整體大小可被系統或使用者限制（例如 Linux 可用 ulimit -s 或透過 setrlimit 調整）。64-bit Linux 預設的使用者堆疊大小通常在 MB 等級（常見約 8–10 MB，但會依系統差異）。
-    - 核心空間（Kernel Space）
-        位於行程看不到或被保護的區域，用來放作業系統核心與驅動程式。使用者程式不能直接存取；當行程發生系統呼叫或中斷進入核心態時，會切換到核心的執行上下文與核心堆疊。
+| 平台 | 理論範圍 | 實務 |
+|---|---|---|
+| 32 位元 | 0 ～ 2^32−1（約 4 GB） | 常見切成使用者約 3 GB、核心約 1 GB |
+| 64 位元 | 0 ～ 2^64−1 | x86-64 目前實作 48 位元位址，使用者空間約 128 TiB |
 
-權限分類（常見）
-段的權限通常可概括為：
-1. 可讀 + 可執行（例如 .text）
-2. 可讀 + 可寫（例如 .data, .bss）
-3. 只讀（例如 .rodata）
+- 存取未被允許的位址 → 例外（Linux 為 segmentation fault，Windows 為存取違規）。
 
-作業系統會把具有相同屬性的多個 section 合併成單一 segment 來映射，減少頁對齊造成的浪費。
+## 2. Section 與 Segment
+- **Section（節）**：連結時的概念，如 `.text`、`.data`、`.bss`、`.rodata`。
+- **Segment（段）**：載入時的概念，OS 以 segment 為單位做映射。
+- OS 會把**權限相同**的 section 合併成一個 segment，減少頁對齊造成的浪費。
 
-mmap 與 malloc 的互動
+## 3. 典型分區（低位址 → 高位址）
+| 區段 | 內容 | 分配方式 | 成長方向 | 權限 |
+|---|---|---|---|---|
+| Text | 機器碼、字串常數 | 靜態 | － | r-x（唯讀可執行） |
+| Data | 已初始化的全域與 static 變數 | 靜態 | － | rw- |
+| BSS | 未初始化或為 0 的全域與 static 變數，載入時由核心清 0 | 靜態 | － | rw- |
+| Heap | `malloc`／`new` 的動態記憶體 | 動態 | 向高位址 | rw- |
+| 映射段（mmap） | 共享函式庫、檔案映射、匿名映射 | 動態 | 現代預設向低位址（見第 7 節） | 依映射屬性 |
+| Stack | 區域變數、參數、返回位址 | 系統管理 | 向低位址 | rw- |
+| Kernel | 核心與驅動，使用者不可直接存取 | 混合 | － | 僅核心態 |
 
-在 Linux 中，mmap() 可以把檔案或匿名記憶體直接映射到虛擬位址空間，這對載入共享庫或做高速 I/O 很有用。glibc 的 malloc() 在分配大塊記憶體（超過 M_MMAP_THRESHOLD，預設約 128 KB）時，會選擇用 mmap 建立匿名映射而不是在傳統 heap 上擴展；這可以降低 fragment 並改進大型分配的管理，但也會改變記憶體回收行為（munmap 可即時回收映射的記憶體）。
+- 權限三大類：**可讀＋可執行**（`.text`）、**可讀＋可寫**（`.data`、`.bss`）、**唯讀**（`.rodata`）。
+- Stack 大小受限制，可用 `ulimit -s` 或 `setrlimit` 調整，常見預設約 8 MB。
+- 進入系統呼叫或中斷時，行程切到核心態，使用核心堆疊。
 
-| 段名           |                     儲存內容 | 分配方式  | 生長方向 | 讀寫特性      | 執行態  |
-| ------------ | -----------------------: | ----- | ---: | --------- | ---- |
-| 程式碼段（Text）   |           程式指令、字串常數、虛函式表 | 靜態分配  | 向高位址 | 只讀（+可執行）  | 使用者態 |
-| 數據段（Data）    |       已初始化的全域與 static 變數 | 靜態分配  | 向高位址 | 可讀可寫      | 使用者態 |
-| BSS 段        | 未初始化的全域與 static 變數（預設 0） | 靜態分配  | 向高位址 | 可讀可寫      | 使用者態 |
-| 堆（Heap）      |         動態分配（malloc/new） | 動態分配  | 向高位址 | 可讀可寫      | 使用者態 |
-| 映射段（mmap）    |          共享函式庫、檔案映射、匿名映射 | 動態分配  | 向高位址 | 依映射屬性     | 使用者態 |
-| 堆疊（Stack）    |             局部變數、參數、返回位址 | 系統管理  | 向低位址 | 可讀可寫      | 使用者態 |
-| 核心空間（Kernel） |                 核心程式碼與驅動 | 靜動態混合 |   雙向 | 使用者不可直接存取 | 核心態  |
+## 4. malloc 與 mmap 的互動
+- `mmap()` 可把檔案或匿名記憶體映射進位址空間，常用於載入共享庫與高速 I/O。
+- glibc 的 `malloc()` 分配大塊（超過 `M_MMAP_THRESHOLD`，預設約 128 KB）時，改用匿名 `mmap` 而非擴展 heap：
+  - 好處：降低碎片，大型分配易管理。
+  - 影響：`free` 時以 `munmap` 立即歸還給系統；heap 上的小塊則通常不會立刻還給 OS。
+- 兩者配置後都是**延遲配置**，第一次碰觸才分配實體頁，見 [[page_fault]]。
 
-程式碼範例（C++）：變數所在位置示意
-
-``` cpp
+## 5. 範例：變數落在哪裡
+```cpp
+#include <cstdlib>
 #include <cstring>
-int a = 0;           // a 在 data 段（初始化為 0）
-char *p1;            // p1 在 BSS（未初始化），系統會預設為 nullptr（或 0）
+
+int a = 0;            // Data 或 BSS：全域變數；初值 0 的通常放 BSS（取決於編譯器）
+char *p1;             // BSS：未初始化，預設為 nullptr
 
 int main() {
-    int b = 0;               // b 在 stack（區域變數）
-    char *p2 = (char*)"123456"; // 字串常數 "123456" 在 code/.rodata 段，p2 在 stack
-    static int c = 0;        // c 在 data 段（static）
-    const int d = 0;         // d 多半在 stack（編譯器可做最佳化）
-    static const int e = 0;  // e 在 data/.rodata 段
+    int b = 0;                    // Stack：區域變數
+    char *p2 = (char *)"123456";  // 字串常數在 .rodata，p2 本身在 Stack
+    static int c = 0;             // BSS（static 且為 0）
+    const int d = 0;              // 多半在 Stack（編譯器可能最佳化掉）
+    static const int e = 0;       // .rodata 或 BSS，依編譯器而定
 
-    p1 = (char*)malloc(10);  // 分配的 10 bytes 在 heap（或 mmap，視實作與大小而定）
-    strcpy(p1, "123456");    // "123456" 字串位於 .rodata（可能與上面的共用）
-    // ...
+    p1 = (char *)malloc(10);      // Heap（小塊）；若很大則是 mmap
+    strcpy(p1, "123456");         // "123456" 在 .rodata，可能與上面的常數合併
     free(p1);
     return 0;
 }
 ```
+- 編譯器與連結器可能合併相同常數、做最佳化，實際位置以 `readelf -S`、`nm`、`/proc/<pid>/maps` 為準。
 
-備註：實際編譯器與連結器可能會做常數合併與最佳化（例如相同字串常數可能合併到同一個記憶體位置）。
-小結（系統性且務實的提醒）
-虛擬位址空間大小受硬體（CPU 位元數）與作業系統設計限制；實際可用範圍還會被核心保留與映射策略影響。
-程式的不同資料（code、data、bss、heap、stack、mmap）在位址空間有典型分區，但具體排列與大小會依系統、編譯選項、連結器與執行時行為而異。
-當你在 debug segmentation fault 時，理解虛擬位址佈局能有效協助定位問題來源（堆/堆疊溢位、非法 mmap 存取、NULL 解參考等）。
+## 6. 實務重點
+- 佈局與大小會隨系統、編譯選項、連結器與執行期行為而異（例如 ASLR 會隨機化 stack、heap、mmap 的基底）。
+- 除錯 segfault 時，先對照 `/proc/<pid>/maps` 判斷出錯位址屬於哪一區，能快速分辨：堆疊或堆溢位、非法 mmap 存取、NULL 解參考。
 
-參考文獻（原始來源整理）
-https://blog.csdn.net/zhangskd/article/details/6956638
- — Linux 核心空間與使用者空間詳解
-https://blog.csdn.net/love_gaohz/article/details/41310597
- — 程式或記憶體區域分配（五個段）
-https://blog.csdn.net/quanzhongzhao/article/details/45575611
- — 進程記憶體分佈剖析
-《深入理解電腦系統（中文版）》C1.7.3 虛擬記憶體；C9.7.2 Linux 虛擬記憶體系統
-俞甲子、石凡等，《程式設計師的自我修養—連結、裝載與庫》，工業出版社，2009（進程虛存空間分佈）
-https://www.cnblogs.com/huxiao-tee/p/4660352.html
- — 認真分析 mmap：是什麼、為什麼、怎麼用
+## 7. 與原文差異（整理時的修正）
+- 原表把映射段標成「向高位址」。現代 Linux 預設為 **top-down** 配置，mmap 區從 stack 下方往低位址成長；舊式佈局才是 bottom-up，已在表中改為「見備註」。
+- 原表把 Data／BSS 標成「向高位址」成長，但它們大小在連結時就固定，不會成長，已改為「－」。
+- 原表把虛函式表放在 Text；實務上多在 `.rodata`（同屬唯讀 segment），不影響權限結論。
+- 範例補上 `<cstdlib>`；`int a = 0` 因初值為 0，常被放進 BSS 而非 Data。
+- 補上 x86-64 實際使用 48 位元位址的資訊。
+
+## 8. 參考資料
+- 《深入理解電腦系統》：1.7.3 虛擬記憶體、9.7.2 Linux 虛擬記憶體系統
+- 俞甲子、石凡等，《程式設計師的自我修養：連結、裝載與庫》（進程虛存空間分佈）
+- https://blog.csdn.net/zhangskd/article/details/6956638（核心空間與使用者空間）
+- https://blog.csdn.net/love_gaohz/article/details/41310597（程式記憶體區域分配）
+- https://blog.csdn.net/quanzhongzhao/article/details/45575611（進程記憶體分佈）
+- https://www.cnblogs.com/huxiao-tee/p/4660352.html（mmap 分析）

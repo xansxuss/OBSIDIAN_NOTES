@@ -1,120 +1,150 @@
+---
+title: ByteTrack
+source: https://arxiv.org/abs/2110.06864
+author: Zhang et al.
+published: 2021-10-13
+created: 2026-11-05
+description: ByteTrack 多目標追蹤演算法：雙階段高低分框匹配策略，取代 ReID 的高效 MOT 方法
+categorization: computer_vision/ByteTrack
+tags:
+  - ByteTrack
+  - multi-object-tracking
+  - MOT
+  - Hungarian-algorithm
+  - Kalman-filter
+  - object-detection
+  - YOLO
+  - 多目標追蹤
+  - Kalman_Filter
+  - IoU
+  - SORT
+---
 
-## ★ ByteTrack 的核心觀念：
+## 核心觀念
 
-高分框 = 我很確定的觀測  
-低分框 = 可能看起來爛，但仍然是世界的一部分
+ByteTrack 的突破在於**保留全部偵測框（高分 + 低分）**，而非只用高信心框：
 
-大多數 tracker（SORT、DeepSORT）在 tracking 的第一步就把低分框砍掉，  
-ByteTrack 反其道而行：**保留所有分數 > 低門檻的框**，  
-然後讓高分框先跟 active tracks 配對，  
-配不到的 track 再用低分框補洞。
+- 高分框（high score）= 確定的觀測，直接用於第一輪匹配
+- 低分框（low score）= 雜訊中可能仍有效的觀測，用於第二輪補洞
 
-這個設計等於「給目標一個復活機會」。
+大多數 Tracker（[[SORT]]、[[Deep_Sort]]）第一步就砍掉低分框，ByteTrack 反其道而行。
 
 ---
 
-## ★ ByteTrack 的完整流程（概念上）
+## 完整流程
 
-我會用接近工程實作的方式描述，不會掉進學術文青模式。
+### 1 — 偵測輸入：分兩個門檻
 
-### 1 — 偵測輸入：兩種門檻
+```
+high_det  = score > high_thresh     # 高品質偵測
+low_det   = low_thresh < score < high_thresh  # 含雜訊偵測
+```
 
-你會準備兩種 score threshold：
+### 2 — 第一輪：高分框 × Active Tracks（匈牙利演算法）
 
-- 高門檻（high score threshold）→ 高品質偵測
-- 低門檻（low score threshold）→ 含雜訊的偵測
+- 配對成功 → 更新 track
+- 未配對 track → 等待第二輪
 
-把偵測框分兩堆：  
-high_det = score > high_thresh  
-low_det = low_thresh < score < high_thresh
+### 3 — 第二輪：低分框 × 未配對 Tracks
 
-高分框是你真正信任的；  
-低分框只是在你眼角偷瞄到的那種模糊人影。
+- 給 Tracker 一次「復活機會」
+- 有效抑制遮擋、模糊造成的 ID 丟失
+- 此為 ByteTrack 最關鍵的創新點
 
----
+### 4 — 更新與生命週期管理
 
-### 2 — 用高分框做第一次匈牙利配對
+| 情況 | 動作 |
+|---|---|
+| 任何一輪配對到 | 更新 track（bbox + score） |
+| 高分框未配對 | 開新 track |
+| track 長期未配對 | 超過 max_age → remove |
 
-把 active tracks 跟 high_det 做 IOU-based matching。
+### 5 — 輸出：只輸出高分匹配結果
 
-高分框能讓 ID 比較穩定，因為品質好、位置準。
-
-配到的：更新 track  
-配不到的：先擺著等第二輪
-
----
-
-### 3 — 用低分框做第二次補洞配對
-
-第二輪只針對「第一輪沒配到的舊 tracks」  
-用 low_det 重新跑匈牙利（但會套更低的 IOU 門檻）。
-
-你可以把它想成：  
-「我不信任你，但我願意先聽你講幾句。」
-
-低分框會讓舊 track 不至於因 occlusion、motion blur 而直接消失。
-
-這就是 ByteTrack 最關鍵的創新點。
+即使低分框幫助維持了 ID，最終輸出只給高分匹配軌跡，避免輸出垃圾偵測。
 
 ---
 
-### 4 — 更新舊 track / 新增 track
+## 資料流動圖（文字版）
 
-凡是被任何一輪配對到的 track 全部更新（bbox + score）。  
-高分更新 = 我很確定  
-低分更新 = 先吊命
+```
+YOLO 偵測框（好壞混一起）
+        │
+        ▼
+  高分框 high_det ──────────► 第一輪匈牙利 ◄─── Active Tracks
+                                    │
+                        配對成功 ◄──┤──► 未配對 Tracks
+                                    │
+        低分框 low_det ─────────► 第二輪匈牙利（補洞）
+                                    │
+                                    ▼
+                               輸出：只給高分結果
+```
 
-如果有高分框沒被配對 → 開新 track  
-如果 track 長期沒匹配到 → remove（max_age）
+![[ByteTrack_資料流動圖.png]]
 
 ---
 
-### 5 — Output: 只輸出經過高分匹配的結果
+## ByteTrack vs SORT vs DeepSORT
 
-即使 tracker 用了低分框的資訊來維持 ID，  
-ByteTrack 只輸出「高分匹配」的追蹤結果，  
-避免 trash-level 偵測造成一堆鬼 ID。
+| 方法 | 特點 | 適合場景 |
+|---|---|---|
+| SORT | 極快極簡，遮擋時 ID 丟失 | 無遮擋場景 |
+| [[Deep_Sort]] | ReID + Kalman，ID 穩定但速度慢 | 長時間遮擋 |
+| ByteTrack | 雙階段匹配取代 ReID，效果≈DeepSORT 速度≈SORT | 嵌入式、多人、即時 |
 
-這是 ByteTrack "乾淨輸出" 的原因。
+詳細比較（含 IoU 維度）：
+
+| 項目 | SORT | DeepSORT | ByteTrack |
+|---|---|---|---|
+| 關聯策略 | IoU | IoU + Re-ID 特徵 | IoU（高+低置信度） |
+| Re-ID 模型 | 不需要 | 需要 | 不需要 |
+| 速度 | 快 | 較慢 | 快 |
+| 遮擋處理 | 差 | 較好 | 好 |
+| ID Switch | 多 | 少 | 少 |
 
 ---
 
-## ★ 為什麼 ByteTrack 如此穩？
+## 實際應用（YOLO 整合）
 
-穩定的主因不是花俏模型，而是簡單邏輯上的突破。
+ByteTrack 本身不做偵測，通常與偵測模型搭配：
 
-關鍵點是：
+- **[[YOLOV8]]** + ByteTrack（Ultralytics 內建支援）
+- **[[YOLO]]** 系列 + ByteTrack（主流組合）
+- 任何輸出 bounding box + confidence score 的偵測器均可
 
-1. 多加入一階段配對 = 目標短暫 occlusion 不會失聯
-2. 利用低分框延續軌跡，但不把它們當成最終輸出
-3. 無需 ReID
-4. 本質仍是 SORT，但用更聰明的資料流
+```python
+# Ultralytics YOLO + ByteTrack 範例
+from ultralytics import YOLO
 
-## ★ ByteTrack vs SORT vs DeepSORT
+model = YOLO("yolov8n.pt")
 
-SORT：  
-極快、極簡，但遇到人群、遮擋就 GG。
+# 使用 ByteTrack 進行追蹤
+results = model.track(source="video.mp4", tracker="bytetrack.yaml")
+```
 
-DeepSORT：  
-加了 ReID，但速度與複雜度都上去。
+---
 
-ByteTrack：  
-靠「高低分框雙階段匹配」取代 ReID。  
-效果 ≈ DeepSORT，速度 ≈ SORT。
+## 優缺點
 
-它的效率非常適合嵌入式、Jetson、多人場景。
+| 面向 | 說明 |
+|---|---|
+| **優點** | 不需要 Re-ID 特徵提取、速度快、遮擋場景表現好 |
+| **缺點** | 純依賴 IoU，外觀相似目標在長時間遮擋後仍可能 ID 混淆 |
+| **改進方向** | 結合 Re-ID 特徵（如 BoT-SORT、StrongSORT）可進一步降低 ID Switch |
 
-## ★ ByteTrack 整體資料流（口語動畫版）
+---
 
-1. YOLO 出一堆框（好壞混一起）
-2. 先挑出高分框 → 跟 tracks 比，看誰是誰
-3. 沒配到的 track 再拿低分框補洞續命
-4. 維持 tracks（位置、score、age）
-5. 輸出時只給高分的那些
+## 關鍵設計哲學
 
-整個方法像一個「現實主義的偵探」：  
-證據高分 → 可靠  
-證據低分 → 也可能是真的，不要太快丟掉
+1. **不需 ReID**：用更聰明的資料流代替昂貴外觀特徵
+2. **低分框保留**：目標短暫 occlusion 不會失聯
+3. **輸出乾淨**：低分資訊只用於維持，不出現在最終輸出
+4. 本質仍是 [[SORT]]，配合 [[Kalman_Filter]] + [[Hungarian_Algorithm]]
 
-### ByteTrack 資料流動圖
-![[ByteTrack 資料流動圖.png]]
+## 延伸閱讀
+
+- [[Strack]] — ByteTrack 的追蹤單元實作
+- [[Kalman_Filter]] — 狀態預測與更新原理
+- [[Hungarian_Algorithm]] — 最優指派問題求解
+- [[Deep_Sort]] — 加入 ReID 的前代 Tracker

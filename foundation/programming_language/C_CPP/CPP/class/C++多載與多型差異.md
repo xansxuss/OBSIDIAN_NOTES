@@ -7,7 +7,7 @@ created: 2026-09-07
 description: 比較 C++ 中函式多載、執行期多型、覆寫三者的機制與差異
 categorization: foundation/programming_language/C_CPP/class
 tags:
-  - cpp
+  - CPP
   - overloading
   - polymorphism
   - virtual-function

@@ -10,7 +10,7 @@ tags:
 ---
 **HDR（High Dynamic Range，高動態範圍）** 是一種用於影像、影片與顯示技術中的處理標準，旨在擴展畫面中最亮與最暗區域之間的明暗比（動態範圍），使影像更接近人眼實境所見。
 
-![[Pasted image 20260827165227.png]]
+![[Pasted_image_20260827165227.png]]
 <span style="font-size: 12px">HDR 多曝光合成與色調對映原理. 資料來源：PetaPixel</span>
 
 **核心應用領域與原理**

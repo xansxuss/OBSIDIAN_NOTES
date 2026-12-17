@@ -7,7 +7,7 @@ created: 2026-09-21
 description: 將類別的私有實作藏進只在 .cpp 定義的 Impl 結構，以縮短編譯時間、隱藏第三方相依並穩定 ABI。
 categorization: foundation/programming_language/C_CPP/CPP/class
 tags:
-  - cpp
+  - CPP
   - pimpl
   - design-pattern
   - compilation-firewall

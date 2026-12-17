@@ -1,6 +1,6 @@
 ---
 title: ""
-source: "AI_system/model_architecture/object detection/github_pytorch_SSD_reference.md"
+source: "AI_system/model_architecture/SSD/github_pytorch_SSD_reference.md"
 author: ""
 published: ""
 created: 2026-06-15
@@ -11,7 +11,7 @@ tags:
   - pytorch
   - ssd
 process: true
-note-link: "[[AI_system/model_architecture/object detection/github_pytorch_SSD_reference.md]]"
+note-link: "[[AI_system/model_architecture/SSD/github_pytorch_SSD_reference.md]]"
 status: draft
 aliases: []
 related: []
@@ -19,7 +19,7 @@ related: []
 
 # PyTorch SSD 目標檢測參考資料
 
-[[AI_system/model_architecture/object detection/github_pytorch_SSD_reference.md]]
+[[AI_system/model_architecture/SSD/github_pytorch_SSD_reference.md]]
 
 ## 核心概念
 本文件整理了PyTorch框架下SSD（Single Shot MultiBox Detector）目標檢測模型的參考資源和實作鏈接。SSD是一種基於卷積神經網路的端到端目標檢測算法，通過在不同尺度的特徵圖上進行預測來同時處理不同大小的目標。本文件提供了多個開源倉儲鏈接，包括官方實作、教學 tutorial 和變體改進，適合希望了解和實作SSD算法的研究者和開發者。
@@ -381,7 +381,7 @@ if __name__ == "__main__":
 ```
 
 ## 參考資料
-[[AI_system/model_architecture/object detection/github_pytorch_SSD_reference.md]]
+[[AI_system/model_architecture/SSD/github_pytorch_SSD_reference.md]]
 
 1. https://github.com/amdegroot/ssd.pytorch#datasets
 2. https://github.com/sgrvinod/a-PyTorch-Tutorial-to-Object-Detection

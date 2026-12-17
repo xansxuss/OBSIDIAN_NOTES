@@ -1,6 +1,6 @@
 ---
 title: ""
-source: "AI_system/影像形變矯正AI model 參考資料.md"
+source: "AI_system/影像形變矯正_AI_model_參考資料.md"
 author: ""
 published: ""
 created: 2026-06-15
@@ -10,7 +10,7 @@ tags:
   - diffusion-models
   - image-restoration
 process: true
-note-link: "[[AI_system/影像形變矯正AI model 參考資料.md]]"
+note-link: "[[AI_system/影像形變矯正_AI_model_參考資料.md]]"
 status: draft
 aliases: []
 related: []
@@ -18,7 +18,7 @@ related: []
 
 # 擴散模型在影像修復與轉換中的應用
 
-[[AI_system/影像形變矯正AI model 參考資料.md]]
+[[AI_system/影像形變矯正_AI_model_參考資料.md]]
 
 ## 核心概念
 本文件整理了多種基於去雜訊擴散模型（Denoising Diffusion Probabilistic Models, DDPM）的影像轉換與修復技術，包括統一的圖像到圖像轉換框架（Palette）、極端遮罩修補方法（RePaint）、通用圖像修復模型（DDRM）以及盲人臉部修復技術（CodeFormer、GFP-GAN）。這些方法都利用預訓練的擴散生成模型作為先驗，通過條件化生成過程達成高品質的影像轉換與修復效果。
@@ -264,7 +264,7 @@ if __name__ == "__main__":
 ```
 
 ## 參考資料
-[[AI_system/影像形變矯正AI model 參考資料.md]]
+[[AI_system/影像形變矯正_AI_model_參考資料.md]]
 
 1. Palette: Image-to-Image Diffusion Models - https://arxiv.org/pdf/2111.05826.pdf
 2. RePaint: Inpainting using Denoising Diffusion Probabilistic Models - https://arxiv.org/pdf/2201.09865.pdf

@@ -7,7 +7,7 @@ created: 2026-08-28
 description: 整理 C++ 繼承的存取層級、virtual function 開銷、菱形繼承、CRTP 與 composition 取捨
 categorization: programming_language/C_CPP/CPP
 tags:
-  - cpp
+  - CPP
   - inheritance
   - virtual-function
   - CRTP

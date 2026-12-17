@@ -12,7 +12,7 @@ tags:
 
 SAR 與影像顯示相關的另外兩個長寬比概念（PAR、DAR）共同決定了最終的畫面呈現：
 
-![[Pasted image 20260827163948.png]]
+![[Pasted_image_20260827163948.png]]
 <span style="font-size: 12px">常見長寬比例示意圖. 資料來源：petrroudny / Getty Images</span>
 
 **核心概念公式**

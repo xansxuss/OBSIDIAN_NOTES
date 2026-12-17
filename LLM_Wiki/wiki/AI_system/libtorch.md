@@ -8,7 +8,7 @@ description: ""
 tags:
   - AI_system
   - pytorch
-  - cpp
+  - CPP
 process: true
 note-link: "[[AI_system/libtorch.md]]"
 status: draft

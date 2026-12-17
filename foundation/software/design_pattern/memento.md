@@ -9,7 +9,7 @@ categorization: foundation/software/design_pattern
 tags:
   - design-pattern
   - behavioral-pattern
-  - cpp
+  - CPP
   - undo-redo
   - encapsulation
 ---

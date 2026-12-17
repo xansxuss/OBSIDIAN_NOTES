@@ -9,7 +9,7 @@ categorization: foundation/software/design_pattern
 tags:
   - design-pattern
   - creational-pattern
-  - cpp
+  - CPP
   - oop
 ---
 

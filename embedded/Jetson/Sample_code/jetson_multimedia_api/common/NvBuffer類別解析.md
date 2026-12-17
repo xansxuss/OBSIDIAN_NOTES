@@ -10,7 +10,7 @@ tags:
   - jetson
   - v4l2
   - multimedia-api
-  - cpp
+  - CPP
   - buffer-management
 ---
 

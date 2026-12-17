@@ -1,0 +1,97 @@
+---
+title: cuDNN Latest Operations 02 - Block Scaling
+source: https://docs.nvidia.com/cudnn/operations/BlockScaling
+author: NVIDIA Corporation
+published: 
+created: 2026-11-12
+description: cuDNN 最新版官方文件「Block Scaling」（Operations）。
+categorization: processor_architecture/GPU/nvidia/cuDNN/latest/Operations
+tags:
+  - cuDNN
+  - nvidia
+  - GPU
+  - Operations
+  - latest
+---
+
+# 2. Block Scaling
+
+> 官方頁面：<https://docs.nvidia.com/cudnn/operations/BlockScaling>（最新版新站，無章號、無 PDF；編號依官方導覽順序，擷取日 2026-11-12）。內文保留官方英文與程式碼；內容過長時分成多個檔案。
+
+- 對照舊版 Graph API 概念：[[cuDNN940-DG-Ch03-GraphAPI]]、[[cuDNN897-DG-Ch03-GraphAPI]]。
+
+## Block Scale Quantize
+
+The block scale quantize operation computes the quantized output
+and scaling factor tensors from a higher precision tensor.
+
+The MXFP8 recipe quantizes across 32 FP32 elements along the rows
+(and optionally columns) to produce 32 FP8 output values (E4M3 or E5M2)
+and 1 FP8 scaling factor (E8M0). The NVFP4 recipe quantizes across
+16 FP32 elements along the rows to produce 16 FP4 output values (E2M1)
+and 1 FP8 scaling factor (E4M3).
+
+The computation can be mathematically represented by the following equation:
+
+$$ scale = quantize\_round\_up(amax(vals) / vmax\_otype) $$
+$$ output = quantize\_round\_to\_even(vals / scale) $$
+
+Where:
+- vals is a block of elements.
+- vmax_otype is the maximum value representable by the output data type.
+
+### C++ API
+
+```cpp
+std::array<std::shared_ptr<Tensor_attributes>, 2> block_scale_quantize(std::shared_ptr<Tensor_attributes> x,
+                                                                       Block_scale_quantize_attributes);
+```
+where the output array is in the order of `[y, scale]`
+
+Block_scale_quantize_attributes is a lightweight structure with setters:
+```text
+Block_scale_quantize_attributes&
+set_block_size(int32_t const value)
+
+Block_scale_quantize_attributes&
+set_axis(int64_t const value)
+
+Block_scale_quantize_attributes&
+set_transpose(bool const value)
+```
+
+## Block Scale Dequantize
+
+The block scale dequantize operation computes the dequantized output
+tensor from quantized input and scale tensors.
+
+The computation can be mathematically represented by the following equation:
+
+$$ output = dequantize(vals * scale) $$
+
+Where:
+- vals is a block of elements.
+- scale is broadcast to the block size.
+
+### C++ API
+
+```cpp
+std::shared_ptr<Tensor_attributes> block_scale_dequantize(std::shared_ptr<Tensor_attributes> x,
+                                                          std::shared_ptr<Tensor_attributes> scale,
+                                                          Block_scale_dequantize_attributes);
+```
+
+Block_scale_dequantize_attributes is a lightweight structure with setters:
+```cpp
+Block_scale_dequantize_attributes&
+set_block_size(int32_t const value, int32_t idx = 0)
+
+Block_scale_dequantize_attributes&
+set_block_size(const int32_t* values, int32_t len = 1)
+
+Block_scale_dequantize_attributes&
+set_block_size(const std::vector<int32_t>& values)
+```
+
+---
+上一篇：[[cuDNNlatest-OP-01-Attention-P3]]｜索引：[[cuDNN/latest/Operations/_index|索引]]｜下一篇：[[cuDNNlatest-OP-03-CausalConv1d]]
